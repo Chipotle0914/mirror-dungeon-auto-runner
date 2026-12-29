@@ -1,5 +1,5 @@
-train: C:/Users/tmkia/OneDrive/Desktop/limbus_auto/limbus_images/images/train
-val: C:/Users/tmkia/OneDrive/Desktop/limbus_auto/limbus_images/images/train  # use same folder for now
+train: C:\Users\tkan\OneDrive\Desktop\Real_Limbus\mirror-dungeon-auto-runner\limbus_images\images\train
+val: C:\Users\tkan\OneDrive\Desktop\Real_Limbus\mirror-dungeon-auto-runner\limbus_images\images\val
 
 names:
   - fight_stage

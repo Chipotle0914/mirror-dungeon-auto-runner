@@ -3,6 +3,7 @@ import easyocr
 
 # Mouse movement, clicking, keyboard pressing, screenshots
 import pyautogui
+pyautogui.FAILSAFE = False
 
 # Keyboard library (optional, better for key hold/release or global hotkeys)
 import keyboard
@@ -14,6 +15,9 @@ import numpy as np
 # Delay pauses
 import time
 
+import os
+import signal
+
 # Better screenshot capture performance (optional)
 from mss import mss
 
@@ -24,7 +28,9 @@ def sleep_s(sec: float) -> None:
     time.sleep(sec)
 def log(msg: str) -> None:
     print(msg, flush=True)
-
+def emergency_stop():
+    log("🛑 Emergency stop triggered by Ctrl + A")
+    os.kill(os.getpid(), signal.SIGINT)
 @dataclass
 class Region:
     x1: float; y1: float; x2: float; y2: float  # ratios (0..1)
@@ -200,8 +206,11 @@ class OcrAgent:
         log(f"🖱️ Moving mouse to ({point[0]:.4f}, {point[1]:.4f}) → ({x}, {y})")
         pyautogui.moveTo(x, y, duration=duration)
 
-    def click_skip_5(self):
-        self.click_text("skip", SKIP_REGION, clicks=5)
+    def click_to_skip_but(self, clicks = 5):
+        self.click_points(NEW_SKIP, clicks = clicks)
+    
+    def click_skip_1(self):
+        self.click_text("skip", COMMENCE_AND_CONTINUE_REGION, clicks=1)
 
 
     def drag_down_half_screen_at_point(
@@ -233,29 +242,37 @@ class OcrAgent:
 COMMENCE_AND_CONTINUE_REGION = Region(0.7703, 0.7917, 0.9865, 0.9796)
 SKILL_CHECK_REGION = Region(0.0000, 0.7843, 0.9995, 0.9991)
 SKIP_REGION = Region(0.4432, 0.4093, 0.4932, 0.4472)
-DRIVE_REGION = Region(0.6448, 0.8426, 0.7146, 0.9426)
+DRIVE_REGION = Region(0.4891, 0.8259, 0.9927, 0.9861)
 ENTER_REGION = Region(0.7776, 0.6278, 0.9427, 0.6880)
 TO_BATTLE_REGION = Region(0.8039, 0.7257, 0.9961, 0.9653)
 CONFIRM_REGION = Region(0.5961, 0.6361, 0.9898, 0.9806)
-THREAD_REGION = Region(0.0411, 0.4139, 0.1755, 0.5130)
+THREAD_REGION = Region(0.0396, 0.4204, 0.1922, 0.5139)
 THREAD_ENTER_REGION = Region(0.2188, 0.6435, 0.3630, 0.6889)
 DIFFICULTY_REGION = Region(0.2870, 0.2722, 0.7000, 0.7389)
 WIN_REGION = Region(0.0000, 0.7148, 0.9995, 0.8759)
-WINDOW_REGION = Region(0.4828, 0.8500, 0.5500, 0.9398)
-THREAD_TAB_REGION = Region(0.0479, 0.4204, 0.1724, 0.5065)
+WINDOW_REGION = Region(0.4891, 0.8259, 0.9927, 0.9861)
+THREAD_TAB_REGION = Region(0.0948, 0.4259, 0.1693, 0.5019)
 MISSION_REGION = Region(0.2349, 0.0398, 0.3469, 0.1093)
 BATTLE_PASS_REGION = Region(0.1255, 0.0417, 0.2286, 0.1028)
 CLAIM_ALL_REGION = Region(0.5312, 0.6037, 0.8578, 0.9250)
 USE_LUNACY_REGION = Region(0.4453, 0.2815, 0.5474, 0.3398)
-MAKE_MODULES_REGION = Region(0.3411, 0.2944, 0.4437, 0.3398)
+MAKE_MODULES_REGION = Region(0.3068, 0.2667, 0.4437, 0.3491)
 LUNACY_CONFIRM_REIGON = Region(0.5016, 0.7009, 0.6849, 0.7750)
-PASS_POINTS = [(0.8495, 0.3287)]
 GET_DAILY_POINTS = [(0.4000, 0.3194), (0.4000, 0.4389), (0.4036, 0.5593), (0.4031, 0.6815), (0.3990, 0.7870)]
-LUX_POINTS = [(0.3484, 0.2472)]
+LUX_POINTS = [(0.3417, 0.1750)]
 BACK_ARROW_POINTS = [(0.0734, 0.0667)]
 MODULES_POINTS = [(0.3042, 0.9111)]
+NEW_SKIP = [(0.2203, 0.4398)]
 MODULES_MAX_ARROW = [(0.6276, 0.4602)]
 BAR_TO_SCROLL_DOWN = (0.6948, 0.3815)
+A_B_CHOICE = [(0.7677, 0.2991)]
+SWITCH_TO_THREAD_TEAM = Region(0.0542, 0.3824, 0.1453, 0.7426)
+PASS_POINTS = [(0.8495, 0.3287)]
+MODE_TAB_REGION = Region(0.2635, 0.0935, 0.4245, 0.7250)
+
+#new thread
+CONS_ARROW = [(0.3714, 0.3130)]
+PLUS_BUTTON = [(0.3380, 0.3611)]
 
 def ask_skip_modules() -> bool:
     """
@@ -270,34 +287,66 @@ def ask_skip_modules() -> bool:
             return False
         print("Please enter 'y' or 'n'.")
 
+keyboard.add_hotkey("ctrl+a", emergency_stop)
+log("✅ Emergency stop enabled: press Ctrl + A to stop the program")
+
 program = OcrAgent()
 
 def process_mid_fight_q():
-    program.click_skip_5()
+    program.click_to_skip_but()
+    sleep_s(2)
+    program.click_to_skip_but()
+    sleep_s(2)
+    program.click_points(A_B_CHOICE)
     sleep_s(1)
-    for level in ["very high", "high", "normal", "low", "very low"]:
-        if program.click_text(level, SKILL_CHECK_REGION):
+    program.click_points(A_B_CHOICE)
+
+    levels = ["very high", "high", "normal", "low", "very low"]
+
+    while True:
+        # try to do the skill check
+        clicked = False
+        for level in levels:
+            if program.click_text(level, SKILL_CHECK_REGION):
+                clicked = True
+                break
+            elif program.click_text("enter", THREAD_ENTER_REGION, clicks=0):
+                clicked = True
+                break
+            elif program.click_text("continue", COMMENCE_AND_CONTINUE_REGION):
+                clicked = True
+                break
+        if clicked:
+            # success -> leave loop
             break
+
+        # failed to find/click any level -> go back and try again
+        program.click_to_skip_but()
+        sleep_s(1)
+    
     sleep_s(1)
     program.click_text("commence", COMMENCE_AND_CONTINUE_REGION)
-    sleep_s(2)
-    program.click_skip_5()
+    sleep_s(2.5)
+    program.click_to_skip_but(10)
     sleep_s(1)
-    program.click_text("continue", COMMENCE_AND_CONTINUE_REGION)
+    while True:
+        if program.click_text("continue", COMMENCE_AND_CONTINUE_REGION):
+            return
+        else:
+            program.click_to_skip_but()
 
 def process_modules():
     program.click_points(MODULES_POINTS)
     sleep_s(1)
     program.click_text("use", USE_LUNACY_REGION)
     sleep_s(0.3)
-    program.click_text("confirm", LUNACY_CONFIRM_REIGON, clicks=2)
+    program.click_text("confirm", LUNACY_CONFIRM_REIGON, clicks=1)
     sleep_s(0.5)
-    program.click_text("modules", MAKE_MODULES_REGION)
+    program.click_text("mod", MAKE_MODULES_REGION)
     sleep_s(0.5)
     program.click_points(MODULES_MAX_ARROW)
     sleep_s(0.5)
     program.click_text("confirm", LUNACY_CONFIRM_REIGON)
-    sleep_s(0.5)
     program.click_points(MODULES_POINTS)
     sleep_s(0.5)
     """
@@ -306,62 +355,88 @@ if not ask_skip_modules():
     process_modules()
 else:
     log("⏭️ Skipping module-making step by user choice.")
-    """
+#     """
 process_modules()
 program.click_text("drive", DRIVE_REGION)
-sleep_s(0.5)
+sleep_s(1)
 program.click_points(LUX_POINTS)
-sleep_s(0.5)
+sleep_s(1)
 program.click_text("enter", ENTER_REGION)
 sleep_s(1)
 program.click_text("to", TO_BATTLE_REGION)
-
 #exp fight
 
 while True:
     if program.click_text("confirm", CONFIRM_REGION, move_to=False, clicks=0):
         break
+
+    elif program.click_text("thread", THREAD_REGION, move_to=False, clicks=0):
+        log("Thread detected. Exiting EXP loop.")
+        break
+
     elif program.click_text("to", TO_BATTLE_REGION):
         continue
+
     else:
         if program.click_text("win", WIN_REGION, move_to=False, clicks=0):
-            pyautogui.press('p'); sleep_s(0.2); pyautogui.press('enter'); 
+            pyautogui.press('p')
+            sleep_s(0.2)
+            pyautogui.press('enter')
             program.move_point((0.0792, 0.9352))
             sleep_s(3.0)
+        pyautogui.click()
+
+    sleep_s(0.5)
 
 #exit exp, swap to thread
 
-program.click_text("confirm", CONFIRM_REGION)
+program.click_text("confirm", CONFIRM_REGION, clicks=2)
 
-program.click_text("thread", THREAD_TAB_REGION)
+while True:
+    if program.click_text("thread", THREAD_TAB_REGION):
+        sleep_s(1)
+        break
 
+    sleep_s(0.5)
 count = 3
 
-while count > 0:
-    if program.click_text("enter", THREAD_ENTER_REGION):
-        sleep_s(1)
-        #scroll to the bottom 
-        program.drag_down_half_screen_at_point(BAR_TO_SCROLL_DOWN)
-        
 
-        program.click_text("diff", DIFFICULTY_REGION, pick_lowest=True)
-        sleep_s(1)
-        program.click_text("to", TO_BATTLE_REGION)
-        while True:
-            if program.click_text("confirm", CONFIRM_REGION):
-                break
-            elif program.click_text("skip", SKIP_REGION, move_to=False, clicks=0):
-                process_mid_fight_q()
-            else:
-                if program.click_text("win", WIN_REGION, move_to=False, clicks=0):
-                    pyautogui.click()
-                    pyautogui.press('p'); sleep_s(0.2); pyautogui.press('enter'); 
-                    program.move_point((0.0792, 0.9352))
-                    sleep_s(3.0)
-    else:
-        program.click_text("confirm", CONFIRM_REGION)
-        continue
+
+program.click_points(CONS_ARROW)
+sleep_s(1)
+
+while count > 1:
+    program.click_points(PLUS_BUTTON)
+    sleep_s(0.5)
     count -= 1
+
+
+if program.click_text("enter", THREAD_ENTER_REGION):
+    sleep_s(1)
+    #scroll to the bottom 
+    program.drag_down_half_screen_at_point(BAR_TO_SCROLL_DOWN)
+    
+
+    program.click_text("diff", DIFFICULTY_REGION, pick_lowest=True)
+    sleep_s(1)
+
+    program.click_text("to", TO_BATTLE_REGION)
+    while True:
+        if program.click_text("confirm", CONFIRM_REGION):
+            break
+        elif program.click_text("skip", CONFIRM_REGION, move_to=False, clicks=0):
+            process_mid_fight_q()
+        elif program.click_text("enter", THREAD_ENTER_REGION):
+            break
+        else:
+            if program.click_text("win", WIN_REGION, move_to=False, clicks=0):
+                pyautogui.click()
+                pyautogui.press('p'); sleep_s(0.2); pyautogui.press('enter'); 
+                program.move_point((0.0792, 0.9352))
+                sleep_s(3.0)
+
+program.click_text("confirm", CONFIRM_REGION)
+
 
     
 
@@ -381,4 +456,6 @@ program.click_text("pass", BATTLE_PASS_REGION)
 sleep_s(0.5)
 program.click_text("claim", CLAIM_ALL_REGION)
 sleep_s(1.5)
+pyautogui.press('enter')
+pyautogui.press('enter')
 pyautogui.press('enter')

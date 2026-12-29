@@ -5,7 +5,7 @@ import sys
 import time
 from dataclasses import dataclass
 from typing import Dict, Iterable, Optional, Tuple, List
-from auto_note.limbus_bot import send_me
+from limbus_bot import send_me
 import torch
 import cv2
 import pyautogui
@@ -85,13 +85,14 @@ REFRESH_REGION    = Region(0.6786, 0.0000, 0.9885, 0.1481)
 EVENT_EFFECT_REGION = Region(0.2984, 0.1481, 0.7031, 0.3074)
 
 DRIVE_REGION      = Region(0.4891, 0.8259, 0.9927, 0.9861)
-MD_REGION         = Region(0.2417, 0.2639, 0.5078, 0.5463)
+MD_REGION         = Region(0.3094, 0.2833, 0.3807, 0.3324)
 ENTER_MD_REGION   = Region(0.4938, 0.6269, 0.9714, 0.7917)
 BEG_EGO_REGION    = Region(0.0870, 0.1713, 0.5906, 0.7778)
 REFUSE_GIFT_REGION= Region(0.6120, 0.7333, 0.9141, 0.9102)
 CLAIM_REWARD_REGION = Region(0.5828, 0.6435, 0.9682, 0.9194)
 
 # Hardcoded click points (ratios)
+MD_TAB = [(0.3438, 0.3074)]
 EVENT_EFFECT_CHOICE_B = [(0.6448, 0.4676)]
 BEG_BUFF_HARDCODE   = [(0.1922, 0.3454), (0.3495, 0.3454), (0.5010, 0.3546), (0.6568, 0.3565)]
 #BEG_BUFF_HARDCODE   = []
@@ -369,9 +370,15 @@ class Bot:
         x, y = pyautogui.position()
         pyautogui.moveTo(x - 200, y, duration=0.15)
         log("↖️ Moved cursor away from SKIP button")
-        
+
 
         return success
+    def check_claim_rewards(self) -> bool: return self.ocr.click_text(
+        "claim",
+        CLAIM_REWARD_REGION,
+        move_to=False,
+        clicks=0
+    )
     def click_continue(self) -> bool:       return self.ocr.click_text("continue", COMMENCE_REGION)
     def click_commence(self) -> bool:       return self.ocr.click_text("commence", COMMENCE_REGION)
     def click_proceed(self) -> bool:        return self.ocr.click_text("proceed", COMMENCE_REGION)
@@ -439,9 +446,10 @@ class Bot:
 
     def start_md(self, se_type: str) -> bool:
         self.click_drive();     sleep_s(1.5)
-        self.click_md();        sleep_s(1.5)
+        # self.click_md();        sleep_s(1.5)
+        self.click_list_points(MD_TAB); sleep_s(1.0)
         self.click_enter_md();  sleep_s(1.5)
-        self.click_enter_md();  sleep_s(1.0)
+        self.click_enter_md();  sleep_s(5.0)
         self.click_confirm();   sleep_s(1.0)
         self.click_confirm();   sleep_s(1.5)
 
@@ -542,8 +550,9 @@ class Bot:
                     pyautogui.mouseDown(button='left'); sleep_s(0.001); pyautogui.mouseUp(button='left')
                     continue
                 self.move_away(); sleep_s(3.0); continue
-
-            # Plain confirm (and maybe final)
+            elif boss_fight and self.check_claim_rewards():
+                return True
+            # Plain confirm (and maybe final) some issue with check_ending()
             elif self.check_confirm():
                 if not self.check_reward():
                     if boss_fight and self.check_ending():
@@ -563,13 +572,15 @@ class Bot:
                 self.click_confirm(); sleep_s(1)
 
             else:
+                sw, sh = pyautogui.size()
                 # “P / Enter” nudge for special boss UI
                 if self.check_p_enter():
-                    sw, sh = pyautogui.size()
                     pyautogui.moveTo(int(0.1094 * sw), int(0.8759 * sh), duration=0.2)
                     pyautogui.click()
                     pyautogui.press('p'); sleep_s(0.2); pyautogui.press('enter'); sleep_s(3.0)
                 else:
+                    pyautogui.moveTo(int(0.1094 * sw), int(0.8759 * sh), duration=0.2)
+                    pyautogui.click()
                     continue
 
         return False
@@ -578,7 +589,8 @@ class Bot:
         
         self.click_skip(n=5)
         while True:
-
+            if mid_fight and self.check_claim_rewards():
+                break
             if mid_fight and self.check_p_enter():
                 break
             # Exit to TRAIN (double seen)
@@ -732,7 +744,7 @@ class Bot:
 # =========================
 
 def main():
-    MODEL_PATH = 'yolov5/runs/train/mirror_dungeon_train10/weights/best.pt'  
+    MODEL_PATH = 'limbus_train_model/md_model_6_14_2026/best.pt'
     bot = Bot(MODEL_PATH, yolo_conf=0.80)
 
     # shop_flag = 0
